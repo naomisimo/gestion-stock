@@ -1,0 +1,7 @@
+target/
+!.dockerignore
+*.log
+.DS_Store
+.idea/
+.vscode/
+*.iml
