@@ -2,7 +2,7 @@ pipeline {
     agent any
     environment {
         IMAGE = "naomisimo/gestion_stock"
-        KUBECONFIG = "/etc/rancher/k3s/k3s.yaml"
+     KUBECONFIG = "/var/lib/jenkins/.kube/config"
     }
     stages {
         stage('Build Maven') {
