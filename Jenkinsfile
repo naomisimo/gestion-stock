@@ -1,62 +1,24 @@
 pipeline {
     agent any
-    
     environment {
-        DOCKER_IMAGE = 'naomisimo/gestion_stock'
-        DOCKER_CREDENTIALS = credentials('docker-hub')
-        KUBECONFIG_CREDENTIALS = credentials('k3s-kubeconfig')
+        IMAGE = "naomisimo/gestion_stock"
+        KUBECONFIG = "/etc/rancher/k3s/k3s.yaml"
     }
-    
     stages {
-        stage('1. Checkout') {
+        stage('Build Maven') {
+            steps { sh 'chmod +x mvnw && ./mvnw clean package -DskipTests' }
+        }
+        stage('Docker Build') {
+            steps { sh 'docker build -t $IMAGE:$BUILD_NUMBER .' }
+        }
+        stage('Docker Push') {
+            steps { sh 'docker push $IMAGE:$BUILD_NUMBER' }
+        }
+        stage('Deploy Kubernetes') {
             steps {
-                git branch: 'main', url: 'https://github.com/naomisimo/gestion-stock.git'
+                sh 'kubectl set image deployment/gestion-stock-app "*=$IMAGE:$BUILD_NUMBER"'
+                sh 'kubectl rollout status deployment/gestion-stock-app --timeout=180s'
             }
-        }
-        
-        stage('2. Build Maven') {
-            steps {
-                sh './mvnw clean package -DskipTests'
-            }
-        }
-        
-        stage('3. Docker Build') {
-            steps {
-                script {
-                    docker.build("${DOCKER_IMAGE}:${BUILD_NUMBER}")
-                }
-            }
-        }
-        
-        stage('4. Docker Push') {
-            steps {
-                script {
-                    docker.withRegistry('https://index.docker.io/v1/', 'docker-hub') {
-                        docker.image("${DOCKER_IMAGE}:${BUILD_NUMBER}").push()
-                        docker.image("${DOCKER_IMAGE}:${BUILD_NUMBER}").push('latest')
-                    }
-                }
-            }
-        }
-        
-        stage('5. Deploy Kubernetes') {
-            steps {
-                sh '''
-                    echo "$KUBECONFIG_CREDENTIALS" > /tmp/kubeconfig
-                    export KUBECONFIG=/tmp/kubeconfig
-                    kubectl set image deployment/gestion-stock-app gestion-stock=${DOCKER_IMAGE}:${BUILD_NUMBER}
-                    kubectl rollout status deployment/gestion-stock-app
-                '''
-            }
-        }
-    }
-    
-    post {
-        success {
-            echo '✅ Pipeline réussie ! Nouvelle version déployée.'
-        }
-        failure {
-            echo '❌ Pipeline échouée. Vérifiez les logs.'
         }
     }
 }
