@@ -1,4 +1,4 @@
-target/
+
 !.dockerignore
 *.log
 .DS_Store
